@@ -1,11 +1,10 @@
 # Builds the plugin and attaches main.js, manifest.json and styles.css to a release.
-# Runs when a release is published (or a version tag is pushed). BRAT installs from these release files.
+# Runs on every push to main: if manifest.json has a version with no release yet, it creates that release
+# (and its tag); otherwise it refreshes the files of the existing one. BRAT installs from these release files.
 name: Release
 on:
-  release:
-    types: [published]
   push:
-    tags: ["*"]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: write
