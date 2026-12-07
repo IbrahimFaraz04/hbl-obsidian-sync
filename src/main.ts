@@ -2,6 +2,13 @@ import { App, Events, Modal, Notice, Platform, Plugin, PluginSettingTab, Setting
 import { SyncEngine, TYPE_LABEL, defaultState, normaliseServer, type Http, type SecretPort, type State, type VaultPort } from "./core/engine";
 import { DEFAULT_PRINCIPLES_ROOT, safeRoot } from "./core/paths";
 
+/** The code from whatever was pasted: spaces, lower case, surrounding words or a missing hyphen are fine. */
+function extractCode(input: string): string | null {
+  const up = input.toUpperCase().replace(/[\u2010-\u2015\u2212]/g, "-");
+  const m = /(?:^|[^A-Z0-9])([A-HJKMNP-TV-Z2-9]{5})[\s-]?([A-HJKMNP-TV-Z2-9]{5})(?![A-Z0-9])/.exec(` ${up}`);
+  return m ? `${m[1]}-${m[2]}` : null;
+}
+
 /**
  * Human Behaviour Lab Sync: your field observations arrive in the vault as one Markdown note each.
  * Uses only Obsidian's own APIs (Vault, FileManager, requestUrl, SecretStorage), so it runs on Android, iOS and desktop.
@@ -82,7 +89,9 @@ export default class HblSyncPlugin extends Plugin {
   private http(): Http {
     return {
       async request({ method, url, headers, body }) {
-        const r = await requestUrl({ url, method, headers, body, contentType: headers["content-type"], throw: false });
+        // requestUrl sets Content-Type from contentType; sending it twice can confuse some platforms.
+        const { "content-type": ct, ...rest } = headers;
+        const r = await requestUrl({ url, method, headers: rest, body, contentType: ct, throw: false });
         let json: unknown = null;
         try { json = r.json; } catch { json = null; }
         return { status: r.status, json };
@@ -175,14 +184,17 @@ class HblSettingTab extends PluginSettingTab {
     } else {
       card.createEl("p", { cls: "hbl-muted", text: "In Human Behaviour Lab, open Settings → Obsidian and choose “Create pairing code”. Enter the address and the code here." });
       new Setting(card).setName("Human Behaviour Lab address").setDesc("For example https://your-app.vercel.app")
-        .addText((t) => t.setPlaceholder("https://").setValue(this.form.server || d.serverUrl).onChange((v) => (this.form.server = v)).inputEl.setAttr("inputmode", "url"));
+        .addText((t) => { t.setPlaceholder("https://human-behaviour-lab.vercel.app").setValue(this.form.server || d.serverUrl).onChange((v) => (this.form.server = v)); t.inputEl.setAttr("inputmode", "url"); t.inputEl.setAttr("autocapitalize", "off"); t.inputEl.setAttr("autocorrect", "off"); t.inputEl.setAttr("spellcheck", "false"); });
       new Setting(card).setName("Pairing code").setDesc("Ten characters, valid for ten minutes, usable once.")
-        .addText((t) => { t.setPlaceholder("ABCDE-FGHJK").setValue(this.form.code).onChange((v) => (this.form.code = v)); t.inputEl.setAttr("autocomplete", "one-time-code"); t.inputEl.setAttr("autocapitalize", "characters"); });
+        .addText((t) => { t.setPlaceholder("ABCDE-FGHJK").setValue(this.form.code).onChange((v) => (this.form.code = v)); t.inputEl.setAttr("autocapitalize", "characters"); t.inputEl.setAttr("autocorrect", "off"); t.inputEl.setAttr("spellcheck", "false"); });
       new Setting(card).setName("Device name").setDesc("Shown in Human Behaviour Lab so you can tell your devices apart.")
         .addText((t) => t.setPlaceholder(defaultName()).setValue(this.form.name).onChange((v) => (this.form.name = v)));
       new Setting(card).addButton((b) => b.setButtonText("Connect").setCta().onClick(() => p.run(async () => {
-        if (!normaliseServer(this.form.server || d.serverUrl)) throw new Error("Enter the https:// address of your Human Behaviour Lab.");
-        await e.pair(this.form.server || d.serverUrl, this.form.code, (this.form.name || defaultName()).trim(), platformName());
+        const server = (this.form.server || d.serverUrl).trim();
+        if (!normaliseServer(server)) throw new Error("Enter the https:// address of your Human Behaviour Lab, for example https://human-behaviour-lab.vercel.app");
+        const code = extractCode(this.form.code);
+        if (!code) throw new Error("Paste the pairing code from Human Behaviour Lab (10 letters and digits, like ABCDE-FGHJK).");
+        await e.pair(server, code, (this.form.name || defaultName()).trim() || defaultName(), platformName());
         this.form.code = "";
         new Notice("Connected. Syncing your observations…");
         await p.syncNow(true);
