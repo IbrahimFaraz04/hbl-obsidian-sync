@@ -1,0 +1,7 @@
+.hbl-sync-settings .hbl-card { border: 1px solid var(--background-modifier-border); border-radius: 14px; padding: 4px 14px 6px; margin: 12px 0 20px; background: var(--background-secondary); }
+.hbl-sync-settings .hbl-muted { color: var(--text-muted); font-size: var(--font-ui-small); margin: 8px 0; }
+.hbl-sync-settings .hbl-error { color: var(--text-error); font-size: var(--font-ui-small); }
+.hbl-sync-settings .hbl-status { display: inline-block; margin: 12px 0 4px; padding: 3px 10px; border-radius: 999px; font-size: var(--font-ui-small); background: var(--background-modifier-hover); }
+.hbl-sync-settings .hbl-status-ok { color: var(--color-green); }
+.hbl-sync-settings .hbl-status-offline, .hbl-sync-settings .hbl-status-signed_out { color: var(--color-orange); }
+.hbl-sync-settings .hbl-status-error { color: var(--text-error); }
